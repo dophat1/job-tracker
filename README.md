@@ -1,7 +1,7 @@
 # Job Application Tracker
 
 An interactive dashboard for tracking job applications, built with Streamlit,
-SQLite, and Plotly. Built as a data science portfolio project.
+SQLite, and Plotly.
 
 ## Features
 
@@ -76,7 +76,3 @@ Each application is one row in a SQLite `applications` table:
 - Email/resume parsing to auto-log applications
 - A simple model predicting response likelihood from application features
   (source, role, days since applied)
-
-## Screenshot
-
-_Add a screenshot or GIF of the Overview page here once deployed._

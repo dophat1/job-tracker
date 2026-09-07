@@ -1,8 +1,11 @@
 /job_tracking_venv
-
+.venv
 
 data/applications.db
 
-db/__pycache__
+**/__pycache__
 
 experiment.py
+
+/data
+
