@@ -10,8 +10,8 @@ looks nice:
   the three terminal outcomes (Offer = good/green, Rejected = critical/red,
   Withdrawn/Ghosted = muted gray — status colors are reserved and never
   reused for anything else).
-- The TIMELINE is a single measure (count), so it uses one hue. The TREEMAP
-  keeps the established status colors as users drill into work form and source.
+- The TIMELINE is a single measure (count), so it uses one hue. The SANKEY
+  keeps the established status colors on the outcome side of the flow.
 - Every bar gets a direct value label rather than relying on hover alone,
   since a couple of the status colors don't clear 3:1 contrast on their own
   and need that as a "relief channel."
@@ -98,32 +98,49 @@ def timeline_chart(df: pd.DataFrame, freq: str = "W") -> go.Figure:
     return fig
 
 
-def application_treemap_chart(df: pd.DataFrame) -> go.Figure:
-    """Hierarchical view of applications by status, work form, and source."""
-    tree_data = df[["status", "work_form", "source"]].copy()
-    tree_data["work_form"] = tree_data["work_form"].fillna("Not specified")
-    tree_data["source"] = tree_data["source"].fillna("Not specified")
-    counts = (
-        tree_data.groupby(["status", "work_form", "source"], dropna=False)
-        .size()
-        .reset_index(name="applications")
-    )
+def application_flow_chart(df: pd.DataFrame) -> go.Figure:
+    """Sankey flow from application source through the total to current status."""
+    sources = df["source"].fillna("Not specified").value_counts()
+    statuses = df["status"].fillna("Not specified").value_counts()
 
-    fig = px.treemap(
-        counts,
-        path=[px.Constant("All applications"), "status", "work_form", "source"],
-        values="applications",
-        color="status",
-        color_discrete_map=STATUS_COLORS,
+    source_labels = [f"{name}: {count}" for name, count in sources.items()]
+    total_label = f"Total applications: {len(df)}"
+    status_labels = [f"{name}: {count}" for name, count in statuses.items()]
+    labels = source_labels + [total_label] + status_labels
+
+    total_index = len(source_labels)
+    status_start = total_index + 1
+    link_sources = list(range(len(source_labels))) + [total_index] * len(status_labels)
+    link_targets = [total_index] * len(source_labels) + list(
+        range(status_start, status_start + len(status_labels))
     )
-    fig.update_traces(
-        textinfo="label+value+percent root",
-        hovertemplate="<b>%{label}</b><br>Applications: %{value}<br>%{percentRoot:.1%} of total<extra></extra>",
-        marker=dict(line=dict(color="#fcfcfb", width=2)),
-        root_color="#e8edf3",
-    )
+    link_values = sources.astype(int).tolist() + statuses.astype(int).tolist()
+
+    source_colors = ["#86b6ef"] * len(source_labels)
+    status_colors = [STATUS_COLORS.get(name, "#898781") for name in statuses.index]
+    node_colors = source_colors + [SEQUENTIAL_BLUE] + status_colors
+
+    fig = go.Figure(go.Sankey(
+        arrangement="snap",
+        node=dict(
+            label=labels,
+            color=node_colors,
+            pad=22,
+            thickness=18,
+            line=dict(color="rgba(0,0,0,0)", width=0),
+        ),
+        link=dict(
+            source=link_sources,
+            target=link_targets,
+            value=link_values,
+            color=["rgba(42,120,214,0.22)"] * len(source_labels)
+            + ["rgba(137,135,129,0.25)"] * len(status_labels),
+            hovertemplate="%{source.label} → %{target.label}<br>Applications: %{value}<extra></extra>",
+        ),
+    ))
     fig.update_layout(
-        title="Applications by status, work form, and source",
+        title="Application journey",
+        height=600,
         **CHART_LAYOUT_DEFAULTS,
     )
     return fig

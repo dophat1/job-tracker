@@ -2,7 +2,7 @@ import streamlit as st
 
 from db.queries import get_all_applications
 from utils import metrics
-from utils.charts import application_treemap_chart, timeline_chart
+from utils.charts import application_flow_chart, timeline_chart
 
 st.title("Insights")
 
@@ -39,7 +39,7 @@ st.plotly_chart(timeline_chart(df, freq=freq), width="stretch")
 
 st.divider()
 
-# --- Application tree ---
-st.subheader("Application tree analysis")
-st.caption("Explore how applications split by status, work form, and source.")
-st.plotly_chart(application_treemap_chart(df), width="stretch")
+# --- Application flow ---
+st.subheader("Application flow")
+st.caption("Follow applications from their source through to their current status.")
+st.plotly_chart(application_flow_chart(df), width="stretch")
