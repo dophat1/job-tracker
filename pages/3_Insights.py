@@ -18,6 +18,13 @@ if len(df) == 0:
     st.info("No data yet — add some applications first.")
     st.stop()
 
+# --- Application flow ---
+st.subheader("Application flow")
+st.caption("Follow applications from their source through to their current status.")
+st.plotly_chart(application_flow_chart(df), width="stretch")
+
+st.divider()
+
 # --- Conversion / response rates as stat tiles, not a chart ---
 # (a handful of percentages is a "hero number" job, not a plot — see the
 # dataviz skill's form guidance)
@@ -36,10 +43,3 @@ st.subheader("Timeline")
 freq_label = st.radio("Group by", options=["Week", "Month"], horizontal=True)
 freq = "W" if freq_label == "Week" else "ME"
 st.plotly_chart(timeline_chart(df, freq=freq), width="stretch")
-
-st.divider()
-
-# --- Application flow ---
-st.subheader("Application flow")
-st.caption("Follow applications from their source through to their current status.")
-st.plotly_chart(application_flow_chart(df), width="stretch")
