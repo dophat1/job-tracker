@@ -2,7 +2,7 @@ import streamlit as st
 
 from db.queries import get_all_applications
 from utils import metrics
-from utils.charts import timeline_chart, company_breakdown_chart
+from utils.charts import application_treemap_chart, timeline_chart
 
 st.title("Insights")
 
@@ -39,7 +39,7 @@ st.plotly_chart(timeline_chart(df, freq=freq), width="stretch")
 
 st.divider()
 
-# --- Company breakdown ---
-st.subheader("Companies")
-top_n = st.slider("Show top N companies", min_value=5, max_value=20, value=10)
-st.plotly_chart(company_breakdown_chart(df, top_n=top_n), width="stretch")
+# --- Application tree ---
+st.subheader("Application tree analysis")
+st.caption("Explore how applications split by status, work form, and source.")
+st.plotly_chart(application_treemap_chart(df), width="stretch")

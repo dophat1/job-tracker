@@ -10,9 +10,8 @@ looks nice:
   the three terminal outcomes (Offer = good/green, Rejected = critical/red,
   Withdrawn/Ghosted = muted gray — status colors are reserved and never
   reused for anything else).
-- The TIMELINE and COMPANY charts are a single measure (count), so they use
-  one hue (categorical slot 1 blue) with no legend — color isn't encoding
-  identity there, just consistent branding.
+- The TIMELINE is a single measure (count), so it uses one hue. The TREEMAP
+  keeps the established status colors as users drill into work form and source.
 - Every bar gets a direct value label rather than relying on hover alone,
   since a couple of the status colors don't clear 3:1 contrast on their own
   and need that as a "relief channel."
@@ -99,29 +98,32 @@ def timeline_chart(df: pd.DataFrame, freq: str = "W") -> go.Figure:
     return fig
 
 
-def company_breakdown_chart(df: pd.DataFrame, top_n: int = 10) -> go.Figure:
-    """Top N companies by number of applications — single series, no legend needed."""
+def application_treemap_chart(df: pd.DataFrame) -> go.Figure:
+    """Hierarchical view of applications by status, work form, and source."""
+    tree_data = df[["status", "work_form", "source"]].copy()
+    tree_data["work_form"] = tree_data["work_form"].fillna("Not specified")
+    tree_data["source"] = tree_data["source"].fillna("Not specified")
     counts = (
-        df["company"].value_counts().head(top_n).reset_index()
+        tree_data.groupby(["status", "work_form", "source"], dropna=False)
+        .size()
+        .reset_index(name="applications")
     )
-    counts.columns = ["company", "count"]
 
-    fig = go.Figure(
-        go.Bar(
-            x=counts["count"],
-            y=counts["company"],
-            orientation="h",
-            marker_color=SEQUENTIAL_BLUE,
-            text=counts["count"],
-            textposition="outside",
-        )
+    fig = px.treemap(
+        counts,
+        path=[px.Constant("All applications"), "status", "work_form", "source"],
+        values="applications",
+        color="status",
+        color_discrete_map=STATUS_COLORS,
     )
-    fig.update_yaxes(categoryorder="total ascending")
+    fig.update_traces(
+        textinfo="label+value+percent root",
+        hovertemplate="<b>%{label}</b><br>Applications: %{value}<br>%{percentRoot:.1%} of total<extra></extra>",
+        marker=dict(line=dict(color="#fcfcfb", width=2)),
+        root_color="#e8edf3",
+    )
     fig.update_layout(
-        title=f"Top {top_n} companies applied to",
-        xaxis_title="Applications",
-        yaxis_title=None,
-        showlegend=False,
+        title="Applications by status, work form, and source",
         **CHART_LAYOUT_DEFAULTS,
     )
     return fig
