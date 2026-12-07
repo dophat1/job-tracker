@@ -1,6 +1,6 @@
 import streamlit as st
 
-from db.database import init_db, STATUS_ORDER
+from db.database import database_status, init_db, STATUS_ORDER
 from db.queries import get_all_applications
 from utils import metrics
 from utils.charts import status_breakdown_chart
@@ -8,6 +8,7 @@ from utils.charts import status_breakdown_chart
 st.set_page_config(page_title="Job Tracker", layout="wide", page_icon="📋")
 
 init_db()
+st.sidebar.success(database_status())
 
 
 @st.cache_data

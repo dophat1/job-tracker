@@ -1,6 +1,6 @@
 # Job Application Tracker
 
-A Streamlit dashboard for recording job applications, editing their status, and viewing trends. It uses local SQLite by default. Set `DATABASE_URL` to store applications in a persistent PostgreSQL database.
+A Streamlit dashboard for recording job applications, editing their status, and viewing trends. It requires a PostgreSQL `DATABASE_URL` so deployed updates are always written to persistent storage instead of Streamlit Cloud's temporary filesystem.
 
 ## Run locally
 
@@ -11,7 +11,7 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Without `DATABASE_URL`, the app uses `data/applications.db`. Do not run `seed_data.py` against a database containing real applications: it adds 100 demo records to an empty database.
+`DATABASE_URL` is required. Do not run `seed_data.py` against a database containing real applications: it adds 100 demo records to an empty database.
 
 The app also loads local `.env.local` and `.env` files. Neon CLI's `neon init` writes `.env.local`; both files are ignored by Git. An already-set environment variable takes precedence.
 
@@ -39,9 +39,9 @@ The app also loads local `.env.local` and `.env` files. Neon CLI's `neon init` w
    DATABASE_URL = "postgresql://USER:PASSWORD@HOST/DATABASE?sslmode=require"
    ```
 
-   Root-level Streamlit secrets are exposed as environment variables. Redeploy the code in this repository with `app.py` as the entry point. The app creates the `applications` table on first run.
+   Root-level Streamlit secrets are exposed as environment variables. Redeploy the code in this repository with `app.py` as the entry point, save the secret, and reboot the app. The app creates the `applications` table on first run and displays **Persistent storage: Neon PostgreSQL** in the sidebar when the connection is active.
 
-The database persists independently of the app host. If `DATABASE_URL` is missing, the app uses local SQLite, which may be erased by a host with temporary storage. Keep the deployed app private or add authentication, since anyone who can open it can edit or delete applications.
+The database persists independently of the app host. If `DATABASE_URL` is missing, the app now stops with a setup error instead of appearing to save into temporary storage. Keep the deployed app private or add authentication, since anyone who can open it can edit or delete applications.
 
 ## Project files
 

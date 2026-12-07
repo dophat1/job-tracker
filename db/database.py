@@ -18,18 +18,20 @@ STATUS_ORDER = [
 
 
 def database_url() -> str:
-    """Use a hosted database when configured, otherwise the local SQLite file."""
+    """Return the persistent PostgreSQL URL used by the deployed application."""
     url = os.environ.get("DATABASE_URL", "").strip()
-    if url:
-        if url.startswith("postgres://"):
-            url = "postgresql://" + url[len("postgres://"):]
-        if url.startswith("postgresql://"):
-            url = "postgresql+psycopg://" + url[len("postgresql://"):]
-        if not url.startswith("postgresql+psycopg://"):
-            raise ValueError("DATABASE_URL must be a PostgreSQL connection URL")
-        return url
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    return f"sqlite:///{DB_PATH.as_posix()}"
+    if not url:
+        raise RuntimeError(
+            "DATABASE_URL is not configured. Add the Neon PostgreSQL connection "
+            "string as a root-level secret in Streamlit Cloud, then reboot the app."
+        )
+    if url.startswith("postgres://"):
+        url = "postgresql://" + url[len("postgres://"):]
+    if url.startswith("postgresql://"):
+        url = "postgresql+psycopg://" + url[len("postgresql://"):]
+    if not url.startswith("postgresql+psycopg://"):
+        raise ValueError("DATABASE_URL must be a PostgreSQL connection URL")
+    return url
 
 
 _engine: Engine | None = None
@@ -40,6 +42,14 @@ def get_engine() -> Engine:
     if _engine is None:
         _engine = create_engine(database_url(), pool_pre_ping=True)
     return _engine
+
+
+def database_status() -> str:
+    """Return a safe label for the database currently backing the app."""
+    engine = get_engine()
+    if engine.dialect.name != "postgresql":
+        raise RuntimeError("The app must use PostgreSQL for persistent storage.")
+    return "Persistent storage: Neon PostgreSQL"
 
 
 def init_db() -> None:

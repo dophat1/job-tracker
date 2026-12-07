@@ -3,10 +3,12 @@ import datetime
 import pandas as pd
 import streamlit as st
 
-from db.database import STATUS_ORDER
+from db.database import database_status, init_db, STATUS_ORDER
 from db.queries import add_application, get_all_applications, update_application, delete_application
 
 st.title("Add / Update")
+init_db()
+st.sidebar.success(database_status())
 
 WORK_FORMS = ["Onsite", "Remote", "Hybrid"]
 SOURCES = ["LinkedIn", "Referral", "Company site", "Indeed", "Xing", "Stepstone", "Other"]
