@@ -51,5 +51,5 @@ for row_pos in changes["deleted_rows"]:
     delete_application(app_id)
 
 if changes["edited_rows"] or changes["deleted_rows"]:
-    load_data.clear()
+    st.cache_data.clear()
     st.rerun()

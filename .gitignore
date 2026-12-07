@@ -8,4 +8,11 @@ data/applications.db
 experiment.py
 
 /data
+.env
+.env.local
+.streamlit/secrets.toml
+.neon
+.tools/
 
+node_modules/
+.env.local

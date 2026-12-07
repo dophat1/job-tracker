@@ -1,78 +1,54 @@
 # Job Application Tracker
 
-An interactive dashboard for tracking job applications, built with Streamlit,
-SQLite, and Plotly.
+A Streamlit dashboard for recording job applications, editing their status, and viewing trends. It uses local SQLite by default. Set `DATABASE_URL` to store applications in a persistent PostgreSQL database.
 
-## Features
+## Run locally
 
-- **Add / Update** — form to log new applications and update status, notes,
-  and response dates on existing ones.
-- **Applications** — full searchable, filterable, editable table
-  (`st.data_editor`) backed by SQLite.
-- **Overview** — KPI tiles (total, active, interview rate, offer rate, avg.
-  response time) and a status breakdown chart.
-- **Insights** — application timeline (weekly/monthly), top companies
-  applied to, and conversion/response rates.
-
-All edits write straight to a local SQLite database and the dashboard
-updates immediately — no manual refresh needed.
-
-## Tech stack
-
-- [Streamlit](https://streamlit.io) — UI and app framework
-- [SQLite](https://www.sqlite.org) (via the standard library `sqlite3`) — storage
-- [pandas](https://pandas.pydata.org) — data wrangling
-- [Plotly](https://plotly.com/python/) — interactive charts
-- [Faker](https://faker.readthedocs.io) — demo/seed data generation
-
-## Project structure
-
-```
-job-tracker/
-├── app.py                 # Overview page (entry point)
-├── pages/
-│   ├── 1_Add_Update.py    # Add new applications, update existing ones
-│   ├── 2_Applications.py  # Full editable applications table
-│   └── 3_Insights.py      # Timeline, company breakdown, conversion rates
-├── db/
-│   ├── database.py        # SQLite connection + schema
-│   └── queries.py         # CRUD helper functions
-├── utils/
-│   ├── metrics.py          # KPI calculations
-│   └── charts.py            # Plotly chart builders
-├── seed_data.py            # Generates realistic demo data
-├── requirements.txt
-└── data/                    # SQLite file lives here (gitignored)
-```
-
-## Running locally
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate      # Windows: .venv\Scripts\activate
+```powershell
+py -m venv .venv
+.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-
-python seed_data.py            # populate demo data (run once)
 streamlit run app.py
 ```
 
-## Data model
+Without `DATABASE_URL`, the app uses `data/applications.db`. Do not run `seed_data.py` against a database containing real applications: it adds 100 demo records to an empty database.
 
-Each application is one row in a SQLite `applications` table:
+The app also loads local `.env.local` and `.env` files. Neon CLI's `neon init` writes `.env.local`; both files are ignored by Git. An already-set environment variable takes precedence.
 
-| Column | Description |
-|---|---|
-| `company`, `role` | required |
-| `date_applied` | required |
-| `status` | Applied → Screening → Interview → Offer, or Rejected / Withdrawn / Ghosted |
-| `work_form` | Onsite / Remote / Hybrid |
-| `source` | LinkedIn, Referral, Company site, etc. |
-| `location`, `salary_range`, `notes` | optional |
-| `last_update`, `response_date` | tracked automatically on status changes |
+## Use hosted PostgreSQL
 
-## Future work
+1. Create a PostgreSQL database with a managed provider, such as [Neon](https://neon.com/docs/connect/connect-from-any-app). Copy its PostgreSQL connection string. Keep the password and connection string out of Git.
+2. For a local run in PowerShell, set the variable in the same terminal before starting Streamlit:
 
-- CSV import/export
-- Email/resume parsing to auto-log applications
-- A simple model predicting response likelihood from application features
-  (source, role, days since applied)
+   ```powershell
+   $env:DATABASE_URL = "postgresql://USER:PASSWORD@HOST/DATABASE?sslmode=require"
+   streamlit run app.py
+   ```
+
+3. To move applications already saved in local SQLite, run this **once** from a machine that has `data/applications.db` and `DATABASE_URL` set:
+
+   ```powershell
+   python migrate_sqlite_to_postgres.py
+   ```
+
+   The import keeps IDs and skips IDs already present, so it can be retried. It does not delete the local file. Check your records in the app after importing.
+
+4. In Streamlit Community Cloud, set a root-level secret under your app's **Settings → Secrets** (or **Advanced settings → Secrets** during deployment):
+
+   ```toml
+   DATABASE_URL = "postgresql://USER:PASSWORD@HOST/DATABASE?sslmode=require"
+   ```
+
+   Root-level Streamlit secrets are exposed as environment variables. Redeploy the code in this repository with `app.py` as the entry point. The app creates the `applications` table on first run.
+
+The database persists independently of the app host. If `DATABASE_URL` is missing, the app uses local SQLite, which may be erased by a host with temporary storage. Keep the deployed app private or add authentication, since anyone who can open it can edit or delete applications.
+
+## Project files
+
+- `db/database.py`: connection selection and table setup
+- `db/queries.py`: application reads and writes
+- `migrate_sqlite_to_postgres.py`: one-time SQLite import
+- `pages/`: add, edit, list, and insights pages
+- `seed_data.py`: optional demo data only
+
+See [Streamlit's secrets guide](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/secrets-management) for deployment details.

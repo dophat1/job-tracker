@@ -1,28 +1,35 @@
-"""
-CRUD helpers: Create, Read, Update, Delete.
+"""CRUD operations shared by the Streamlit pages."""
 
-Every function here does ONE thing and returns plain Python/pandas
-objects. The Streamlit pages will import these functions and never write
-raw SQL themselves — that keeps the UI code focused on layout/interaction,
-and keeps SQL in one testable place.
-"""
+from datetime import date, datetime
 
-from datetime import date
 import pandas as pd
+from sqlalchemy import text
 
-from db.database import get_connection
+from db.database import get_engine
+
+
+EDITABLE_FIELDS = {
+    "company", "role", "date_applied", "status", "work_form", "source",
+    "location", "salary_range", "response_date", "notes",
+}
+
+
+def _value(value):
+    """Store dates in ISO form, matching the existing SQLite data."""
+    if isinstance(value, (date, datetime)):
+        return value.isoformat()[:10]
+    if pd.isna(value):
+        return None
+    return value
 
 
 def get_all_applications() -> pd.DataFrame:
-    """Return every application as a pandas DataFrame, newest first."""
-    conn = get_connection()
-    df = pd.read_sql_query(
-        "SELECT * FROM applications ORDER BY date_applied DESC, id DESC",
-        conn,
-        parse_dates=["date_applied", "last_update", "response_date"],
-    )
-    conn.close()
-    return df
+    with get_engine().connect() as conn:
+        return pd.read_sql_query(
+            text("SELECT * FROM applications ORDER BY date_applied DESC, id DESC"),
+            conn,
+            parse_dates=["date_applied", "last_update", "response_date"],
+        )
 
 
 def add_application(
@@ -36,79 +43,46 @@ def add_application(
     salary_range: str | None = None,
     notes: str | None = None,
 ) -> int:
-    """Insert a new application. Returns the new row's id."""
-    conn = get_connection()
-    cur = conn.execute(
-        """
-        INSERT INTO applications
-            (company, role, date_applied, status, work_form, source, location,
-             salary_range, last_update, notes)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """,
-        (
-            company,
-            role,
-            str(date_applied),
-            status,
-            work_form,
-            source,
-            location,
-            salary_range,
-            str(date.today()),
-            notes,
-        ),
+    values = dict(
+        company=company, role=role, date_applied=_value(date_applied),
+        status=status, work_form=work_form, source=source, location=location,
+        salary_range=salary_range, last_update=date.today().isoformat(), notes=notes,
     )
-    conn.commit()
-    new_id = cur.lastrowid
-    conn.close()
-    return new_id
+    columns = ", ".join(values)
+    params = ", ".join(f":{key}" for key in values)
+    with get_engine().begin() as conn:
+        if conn.dialect.name == "postgresql":
+            result = conn.execute(text(
+                f"INSERT INTO applications ({columns}) VALUES ({params}) RETURNING id"
+            ), values)
+            return result.scalar_one()
+        result = conn.execute(text(
+            f"INSERT INTO applications ({columns}) VALUES ({params})"
+        ), values)
+        return result.lastrowid
 
 
 def update_status(app_id: int, new_status: str, response_date: date | None = None) -> None:
-    """Update an application's status (and optionally its response date).
-
-    This is the function you'll call most often — every time a status
-    changes, last_update is bumped to today automatically, which is what
-    powers the 'recent activity' feed and response-time charts later.
-    """
-    conn = get_connection()
+    fields = {"status": new_status}
     if response_date is not None:
-        conn.execute(
-            """
-            UPDATE applications
-            SET status = ?, last_update = ?, response_date = ?
-            WHERE id = ?
-            """,
-            (new_status, str(date.today()), str(response_date), app_id),
-        )
-    else:
-        conn.execute(
-            "UPDATE applications SET status = ?, last_update = ? WHERE id = ?",
-            (new_status, str(date.today()), app_id),
-        )
-    conn.commit()
-    conn.close()
+        fields["response_date"] = response_date
+    update_application(app_id, **fields)
 
 
 def update_application(app_id: int, **fields) -> None:
-    """Generic update: pass any column=value pairs, e.g.
-    update_application(3, notes="Recruiter called", location="Remote").
-    """
     if not fields:
         return
-    fields["last_update"] = str(date.today())
-    set_clause = ", ".join(f"{col} = ?" for col in fields)
-    conn = get_connection()
-    conn.execute(
-        f"UPDATE applications SET {set_clause} WHERE id = ?",
-        (*fields.values(), app_id),
-    )
-    conn.commit()
-    conn.close()
+    unknown = set(fields) - EDITABLE_FIELDS
+    if unknown:
+        raise ValueError(f"Unknown application fields: {', '.join(sorted(unknown))}")
+    values = {key: _value(value) for key, value in fields.items()}
+    values["last_update"] = date.today().isoformat()
+    values["id"] = int(app_id)
+    set_clause = ", ".join(f"{key} = :{key}" for key in values if key != "id")
+    with get_engine().begin() as conn:
+        conn.execute(text(f"UPDATE applications SET {set_clause} WHERE id = :id"), values)
 
 
 def delete_application(app_id: int) -> None:
-    conn = get_connection()
-    conn.execute("DELETE FROM applications WHERE id = ?", (app_id,))
-    conn.commit()
-    conn.close()
+    with get_engine().begin() as conn:
+        conn.execute(text("DELETE FROM applications WHERE id = :id"), {"id": int(app_id)})

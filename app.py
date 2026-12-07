@@ -20,7 +20,7 @@ df = load_data()
 st.title("Job Application Tracker")
 
 if len(df) == 0:
-    st.info("No applications yet — add one on the **Add / Update** page, or run `python seed_data.py` for demo data.")
+    st.info("No applications yet — add one on the **Add / Update** page.")
     st.stop()
 
 # --- KPI row ---

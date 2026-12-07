@@ -51,7 +51,7 @@ with tab_add:
                     salary_range=salary_range or None,
                     notes=notes or None,
                 )
-                load_data.clear()
+                st.cache_data.clear()
                 st.success(f"Added {role} at {company}.")
                 st.rerun()
 
@@ -87,13 +87,13 @@ with tab_update:
                 if response_date is not None:
                     fields["response_date"] = str(response_date)
                 update_application(app_id, **fields)
-                load_data.clear()
+                st.cache_data.clear()
                 st.success("Updated.")
                 st.rerun()
 
         st.divider()
         if st.button("Delete this application", type="secondary"):
             delete_application(app_id)
-            load_data.clear()
+            st.cache_data.clear()
             st.success("Deleted.")
             st.rerun()
